@@ -2,6 +2,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import OpenAI from "openai";
+import path from "path";
 import { WebClient } from "@slack/web-api";
 import { google } from "googleapis";
 
