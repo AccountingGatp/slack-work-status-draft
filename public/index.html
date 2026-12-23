@@ -5,91 +5,336 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Slack Email Automation</title>
+
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f5f6fa;
-      padding: 40px;
-    }
-
-    .container {
-      max-width: 700px;
-      margin: auto;
-      background: white;
-      padding: 30px;
-      border-radius: 12px;
-    }
-
-    button {
-      padding: 12px 18px;
-      border: none;
-      border-radius: 6px;
-      background: #2563eb;
-      color: white;
-      cursor: pointer;
-      margin: 5px;
-    }
-
-    textarea, input {
-      width: 100%;
-      padding: 12px;
-      margin: 10px 0;
+    * {
       box-sizing: border-box;
     }
 
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      background: #f4f6fa;
+      color: #172033;
+    }
+
+    .topbar {
+      height: 70px;
+      background: #ffffff;
+      border-bottom: 1px solid #e8ebf1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 5%;
+    }
+
+    .brand {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .brand span {
+      color: #5865e8;
+    }
+
+    .top-label {
+      color: #718096;
+      font-size: 13px;
+    }
+
+    .container {
+      max-width: 1050px;
+      margin: 45px auto;
+      padding: 0 24px;
+    }
+
+    .page-heading {
+      margin-bottom: 28px;
+    }
+
+    .page-heading h1 {
+      font-size: 27px;
+      margin: 0 0 8px;
+      letter-spacing: -0.8px;
+    }
+
+    .page-heading p {
+      color: #718096;
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e8ebf1;
+      border-radius: 14px;
+      padding: 26px;
+      margin-bottom: 22px;
+      box-shadow: 0 3px 12px rgba(20, 30, 60, 0.035);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .card-header h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+
+    .card-header p {
+      color: #8792a5;
+      font-size: 13px;
+      margin: 5px 0 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 19px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: #5865e8;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #4653d5;
+    }
+
+    .btn-secondary {
+      background: #eef0ff;
+      color: #4c59d9;
+    }
+
+    .btn-secondary:hover {
+      background: #e3e6ff;
+    }
+
+    .status-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 15px;
+      margin-top: 20px;
+      background: #f7f8fc;
+      border: 1px solid #edf0f5;
+      border-radius: 8px;
+      color: #68758a;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: #a0aec0;
+    }
+
+    .editor label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 18px 0 8px;
+      color: #465166;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid #e0e5ed;
+      border-radius: 8px;
+      padding: 13px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #263247;
+      background: #ffffff;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #5865e8;
+      box-shadow: 0 0 0 3px rgba(88, 101, 232, 0.10);
+    }
+
     textarea {
-      height: 180px;
+      min-height: 320px;
+      resize: vertical;
+      line-height: 1.7;
+    }
+
+    .editor-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 13px;
+      color: #929bad;
+      font-size: 12px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer {
+      text-align: center;
+      color: #9aa3b2;
+      font-size: 12px;
+      padding: 15px;
+    }
+
+    @media (max-width: 600px) {
+      .topbar {
+        padding: 0 18px;
+      }
+
+      .container {
+        margin: 28px auto;
+        padding: 0 15px;
+      }
+
+      .card {
+        padding: 19px;
+      }
+
+      .actions button {
+        width: 100%;
+      }
+
+      .page-heading h1 {
+        font-size: 23px;
+      }
     }
   </style>
 </head>
+
 <body>
 
-<div class="container">
-  <h2>Slack → Email Automation</h2>
+  <header class="topbar">
+    <div class="brand">Work<span>Flow</span></div>
+    <div class="top-label">Slack → Email Automation</div>
+  </header>
 
-  <button onclick="location.href='/api/auth/google'">
-    Connect Gmail
-  </button>
+  <main class="container">
 
-  <button onclick="generateDraft()">
-    Generate Email Draft
-  </button>
+    <div class="page-heading">
+      <h1>Weekly Email Generator</h1>
+      <p>Turn your Slack work updates into a professional Gmail draft.</p>
+    </div>
 
-  <p id="status">Ready</p>
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Automation Controls</h2>
+          <p>Connect your Gmail account and generate your weekly update.</p>
+        </div>
+      </div>
 
-  <input id="subject" placeholder="Email Subject">
+      <div class="actions">
+        <button class="btn-secondary"
+          onclick="location.href='/api/auth/google'">
+          Connect Gmail
+        </button>
 
-  <textarea id="body" placeholder="Generated email will appear here"></textarea>
-</div>
+        <button class="btn-primary"
+          id="generateButton"
+          onclick="generateDraft()">
+          Generate Email Draft
+        </button>
+      </div>
 
-<script>
-async function generateDraft() {
-  const status = document.getElementById("status");
+      <div class="status-box">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="status">Ready to generate your email.</span>
+      </div>
+    </section>
 
-  status.textContent = "Reading Slack and generating email...";
+    <section class="card editor">
+      <div class="card-header">
+        <div>
+          <h2>Email Preview</h2>
+          <p>Review and edit the generated email before sending it.</p>
+        </div>
+      </div>
 
-  try {
-    const response = await fetch("/api/generate-draft", {
-      method: "POST"
-    });
+      <label for="subject">Email Subject</label>
+      <input id="subject" placeholder="Generated email subject">
 
-    const data = await response.json();
+      <label for="body">Email Content</label>
+      <textarea id="body"
+        placeholder="Your generated email will appear here..."></textarea>
 
-    if (!response.ok) {
-      throw new Error(data.error);
+      <div class="editor-footer">
+        <span>Editable email preview</span>
+        <span>Review your Gmail draft before sending.</span>
+      </div>
+    </section>
+
+    <div class="footer">
+      WorkFlow Automation · Powered by Slack, OpenAI & Gmail
+    </div>
+
+  </main>
+
+  <script>
+    async function generateDraft() {
+      const status = document.getElementById("status");
+      const statusDot = document.getElementById("statusDot");
+      const generateButton = document.getElementById("generateButton");
+
+      status.textContent = "Reading Slack and generating email...";
+      statusDot.style.background = "#e6a23c";
+      generateButton.disabled = true;
+      generateButton.textContent = "Generating...";
+
+      try {
+        const response = await fetch("/api/generate-draft", {
+          method: "POST"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Something went wrong.");
+        }
+
+        document.getElementById("subject").value = data.subject;
+        document.getElementById("body").value = data.body;
+
+        status.textContent =
+          "Gmail draft created successfully! Draft ID: " + data.draftId;
+
+        statusDot.style.background = "#16a36a";
+
+      } catch (error) {
+        status.textContent = "Error: " + error.message;
+        statusDot.style.background = "#e05252";
+
+      } finally {
+        generateButton.disabled = false;
+        generateButton.textContent = "Generate Email Draft";
+      }
     }
-
-    document.getElementById("subject").value = data.subject;
-    document.getElementById("body").value = data.body;
-
-    status.textContent =
-      "Gmail draft created successfully! Draft ID: " + data.draftId;
-
-  } catch (error) {
-    status.textContent = "Error: " + error.message;
-  }
-}
-</script>
+  </script>
 
 </body>
 </html>
