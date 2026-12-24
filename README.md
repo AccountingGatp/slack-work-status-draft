@@ -15,13 +15,19 @@ Required services: Slack bot with history permission and membership in `SLACK_CH
 2. Review and edit subject/body. The preview does not send email or save a draft.
 3. Save the **edited** version to Gmail Drafts. The save button never sends email.
 
-## Scheduled email
-A Vercel Cron task runs every five minutes. The server checks:
-- `SCHEDULE_DAY=2` for Tuesday (0 Sunday, 6 Saturday).
-- `SCHEDULE_HOUR=10`, `SCHEDULE_MINUTE=0` and `SCHEDULE_TIMEZONE=Asia/Kolkata` (change timezone to your preferred IANA zone).
-- `AUTO_SEND_ENABLED=false` until you have tested with a non-production recipient.
+## Settings-driven email automation
+All operational settings are managed through **Automation Settings** on the dashboard and stored in Neon (table `email_automation_settings`). Changing them does **not** require a redeploy.
 
-One scheduled run per local date and recipient is claimed in Neon table `scheduled_email_runs` before email is sent. Ambiguous failures are marked `needs_review` and not automatically retried to reduce duplicate email risk; verify Gmail Sent before manual intervention.
+- Select weekday, exact hour/minute (AM/PM), and timezone.
+- Choose **Gmail draft only** or **Send email directly**.
+- Set To/CC/BCC, Slack source channel, subject prefix and optional email style instructions.
+- Use **Save settings**, **Run now**, **Send test email**, **Next scheduled run**, and **Delivery history**.
+- New installations start with automation **disabled** and **draft** mode, even if old scheduling environment variables are configured.
+- A test email requires an explicit test recipient and confirmation and contains no client report data. Do not use client addresses for tests.
+- Direct-send manual runs require confirmation. Scheduled direct delivery occurs only when automation is enabled and mode is set to Send.
+- One scheduled run per configured local date/timezone is claimed atomically in Neon. Failures are marked **needs_review** rather than blindly resent.
+
+Vercel Cron wakes the application every five minutes via `/api/cron/send`. The backend reads the latest settings from Neon on each invocation. Exact dispatch is best effort, depending on cron timing. `CRON_SECRET` remains configured in Vercel; infrastructure secrets should never be exposed through the UI.
 
 ## Pre-production checklist
 - Revoke the Google refresh token that was exposed and authorize a fresh one.
