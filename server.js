@@ -174,11 +174,11 @@ app.get("/api/cron/send",async(req,res)=>{
   try{
     sql=db();const settings=await loadAutomation(sql);
     if(!settings.enabled)return res.json({skipped:"Automation disabled in Settings"});
-    const local=zonedParts(new Date(),settings.timezone);
-    if(local.day!==settings.day||local.hour!==settings.hour||local.minute<settings.minute||local.minute>=settings.minute+5)
-      return res.json({skipped:"Outside configured schedule"});
-    const key="scheduled:"+local.date+":"+settings.timezone;
-    res.json(await executeAutomation(sql,settings,"scheduled",key));
+    const now=Date.now();let scheduled=null;
+    for(let i=0;i<5;i++){const p=zonedParts(new Date(now-i*60000),settings.timezone);if(p.day===settings.day&&p.hour===settings.hour&&p.minute===settings.minute){scheduled=p;break;}}
+    if(!scheduled)return res.json({skipped:"Outside configured schedule"});
+    const key="scheduled:"+scheduled.date+":"+settings.timezone;
+    res.json(await performAutomation(sql,settings,"scheduled",key));
   }catch(e){fail(res,e)}finally{if(sql)await sql.end();}
 });
 
