@@ -125,8 +125,8 @@ app.post("/api/login",(req,res)=>{
   res.json({success:true});
 });
 app.get("/api/status",guard,async(req,res)=>{
-  try {res.json({slack:!!cfg("SLACK_BOT_TOKEN")&&!!cfg("SLACK_CHANNEL_ID"),ai:!!cfg("OPENAI_API_KEY"),gmail:!!(await refreshToken()),schedule:{enabled:cfg("AUTO_SEND_ENABLED")==="true",day:Number(cfg("SCHEDULE_DAY")||2),hour:Number(cfg("SCHEDULE_HOUR")||10),minute:Number(cfg("SCHEDULE_MINUTE")||0),timezone:cfg("SCHEDULE_TIMEZONE")||"Asia/Kolkata",recipient:cfg("EMAIL_RECIPIENT")}});}
-  catch(e){fail(res,e)}
+  let sql;try {sql=db();const settings=await loadAutomation(sql);res.json({slack:!!cfg("SLACK_BOT_TOKEN"),ai:!!cfg("OPENAI_API_KEY"),gmail:!!(await refreshToken()),schedule:settings});}
+  catch(e){fail(res,e)}finally{if(sql)await sql.end();}
 });
 app.post("/api/preview",guard,async(req,res)=>{
   try {const activity=await slackHistory(), mail=await compose(activity);res.json({...mail,period:activity.period,count:activity.messages.length});}
@@ -170,27 +170,16 @@ app.get("/api/auth/callback",async(req,res)=>{
 });
 app.get("/api/cron/send",async(req,res)=>{
   if(!cfg("CRON_SECRET")||req.get("authorization")!=="Bearer "+cfg("CRON_SECRET"))return res.status(401).json({error:"Unauthorized"});
-  const loc=localDate(),day=Number(cfg("SCHEDULE_DAY")||2),hour=Number(cfg("SCHEDULE_HOUR")||10),minute=Number(cfg("SCHEDULE_MINUTE")||0);
-  if(cfg("AUTO_SEND_ENABLED")!=="true")return res.json({skipped:"Automatic sending disabled"});
-  if(loc.day!==day||loc.hour!==hour||loc.minute<minute||loc.minute>=minute+5)return res.json({skipped:"Outside scheduled window"});
   let sql;
   try{
-    needs("DATABASE_URL","EMAIL_RECIPIENT");
-    sql=db();
-    await sql.unsafe("CREATE TABLE IF NOT EXISTS scheduled_email_runs(run_key text PRIMARY KEY,state text NOT NULL,created_at timestamptz DEFAULT now(),gmail_id text)");
-    const key=loc.date+":"+cfg("EMAIL_RECIPIENT");
-    const claim=await sql.unsafe("INSERT INTO scheduled_email_runs(run_key,state) VALUES($1,'processing') ON CONFLICT DO NOTHING RETURNING run_key",[key]);
-    if(!claim.length)return res.json({skipped:"Already claimed for this scheduled date"});
-    try{
-      const activity=await slackHistory(),email=await compose(activity), client=await gmail();
-      const sent=await client.users.messages.send({userId:"me",requestBody:{raw:rawEmail(email.subject,email.body)}});
-      await sql.unsafe("UPDATE scheduled_email_runs SET state='sent',gmail_id=$2 WHERE run_key=$1",[key,sent.data.id||""]);
-      res.json({success:true,period:activity.period,count:activity.messages.length});
-    }catch(e){
-      await sql.unsafe("UPDATE scheduled_email_runs SET state='needs_review' WHERE run_key=$1",[key]).catch(()=>{});
-      throw e;
-    }
-  }catch(e){fail(res,e)}finally{if(sql)await sql.end()}
+    sql=db();const settings=await loadAutomation(sql);
+    if(!settings.enabled)return res.json({skipped:"Automation disabled in Settings"});
+    const local=zonedParts(new Date(),settings.timezone);
+    if(local.day!==settings.day||local.hour!==settings.hour||local.minute<settings.minute||local.minute>=settings.minute+5)
+      return res.json({skipped:"Outside configured schedule"});
+    const key="scheduled:"+local.date+":"+settings.timezone;
+    res.json(await executeAutomation(sql,settings,"scheduled",key));
+  }catch(e){fail(res,e)}finally{if(sql)await sql.end();}
 });
 app.use((req,res)=>res.sendFile(path.join(here,"public","index.html")));
 if(cfg("NODE_ENV")!=="production")app.listen(Number(cfg("PORT"))||3000);
