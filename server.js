@@ -181,6 +181,74 @@ app.get("/api/cron/send",async(req,res)=>{
     res.json(await executeAutomation(sql,settings,"scheduled",key));
   }catch(e){fail(res,e)}finally{if(sql)await sql.end();}
 });
+
+const DEFAULT_AUTOMATION={enabled:false,day:2,hour:10,minute:0,timezone:"Asia/Kolkata",mode:"draft",recipient:"",cc:"",bcc:"",slackChannel:"",subjectPrefix:"",aiInstructions:""};
+const bad=msg=>Object.assign(new Error(msg),{status:422});
+function cleanSettings(p){
+ const v={...DEFAULT_AUTOMATION,...p};v.enabled=v.enabled===true;
+ for(const k of ["day","hour","minute"])v[k]=Number(v[k]);
+ if(!Number.isInteger(v.day)||v.day<0||v.day>6||!Number.isInteger(v.hour)||v.hour<0||v.hour>23||!Number.isInteger(v.minute)||v.minute<0||v.minute>59)throw bad("Invalid day or time.");
+ if(!["draft","send"].includes(v.mode))throw bad("Choose draft or send.");
+ try{new Intl.DateTimeFormat("en-US",{timeZone:v.timezone}).format(new Date())}catch{throw bad("Invalid timezone.")}
+ for(const k of ["recipient","cc","bcc","slackChannel","subjectPrefix","aiInstructions"]){if(typeof v[k]!=="string")throw bad("Invalid "+k);v[k]=v[k].trim();}
+ for(const k of ["recipient","cc","bcc"]){const addresses=v[k]?v[k].split(",").map(x=>x.trim()):[];if(addresses.some(a=>!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(a)))throw bad("Invalid "+k+" email.");v[k]=addresses.join(", ");}
+ if(v.enabled&&!v.recipient)throw bad("Recipient is required to enable automation.");
+ if(v.aiInstructions.length>3000||v.subjectPrefix.length>150||v.slackChannel.length>100)throw bad("Setting is too long.");
+ return v;
+}
+async function ensureAutomation(sql){
+ await sql.unsafe("CREATE TABLE IF NOT EXISTS email_automation_settings (id int PRIMARY KEY CHECK(id=1), settings jsonb NOT NULL,updated_at timestamptz DEFAULT now())");
+ await sql.unsafe("CREATE TABLE IF NOT EXISTS email_automation_history (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,run_key text UNIQUE,source text NOT NULL,mode text NOT NULL,status text NOT NULL,recipient text NOT NULL,period text,gmail_id text,error text,created_at timestamptz DEFAULT now())");
+ await sql.unsafe("INSERT INTO email_automation_settings(id,settings) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING",[JSON.stringify({...DEFAULT_AUTOMATION,recipient:cfg("EMAIL_RECIPIENT"),slackChannel:cfg("SLACK_CHANNEL_ID")})]);
+}
+async function loadAutomation(sql){await ensureAutomation(sql);return cleanSettings((await sql.unsafe("SELECT settings FROM email_automation_settings WHERE id=1"))[0].settings);}
+function zonedParts(date,tz){
+ const v=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date).map(x=>[x.type,x.value]));
+ return {date:v.year+"-"+v.month+"-"+v.day,day:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(v.weekday),hour:Number(v.hour),minute:Number(v.minute)};
+}
+function nextAutomationRun(s){
+ const now=Date.now(),base=Math.floor(now/60000)*60000+60000;
+ for(let i=0;i<11520;i++){const t=base+i*60000,p=zonedParts(new Date(t),s.timezone);if(p.day===s.day&&p.hour===s.hour&&p.minute===s.minute)return new Date(t).toISOString();}
+ return null;
+}
+function encodeMail(subject,body,to,cc="",bcc=""){
+ if(!to||/[\r\n]/.test(subject)||subject.length>300)throw bad("Invalid recipient or subject.");
+ const hdr=["To: "+to,...(cc?["Cc: "+cc]:[]),...(bcc?["Bcc: "+bcc]:[]),"Subject: =?UTF-8?B?"+Buffer.from(subject).toString("base64")+"?=","MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","",body];
+ return Buffer.from(hdr.join("\r\n")).toString("base64url");
+}
+async function activityFor(s){
+ const channel=s.slackChannel||cfg("SLACK_CHANNEL_ID");if(!channel)throw bad("Slack channel missing.");
+ needs("SLACK_BOT_TOKEN");
+ const now=zonedParts(new Date(),s.timezone),today=new Date(now.date+"T00:00:00Z"),end=new Date(today.getTime()-now.day*86400000),start=new Date(end.getTime()-7*86400000);
+ const list=[];let cursor;const c=new WebClient(cfg("SLACK_BOT_TOKEN"));
+ do {const result=await c.conversations.history({channel,oldest:String(start.getTime()/1000),latest:String(end.getTime()/1000),limit:200,cursor});list.push(...(result.messages||[]));cursor=result.response_metadata?.next_cursor;if(list.length>3000)throw bad("More than 3000 Slack messages.");}while(cursor);
+ return {messages:list.filter(x=>x.text&&!x.subtype).sort((a,b)=>Number(a.ts)-Number(b.ts)).map(x=>({text:x.text,ts:x.ts})),period:start.toISOString().slice(0,10)+" to "+new Date(end.getTime()-86400000).toISOString().slice(0,10)};
+}
+async function performAutomation(sql,s,source,key=null){
+ const c=await sql.unsafe("INSERT INTO email_automation_history(run_key,source,mode,status,recipient) VALUES($1,$2,$3,'processing',$4) ON CONFLICT(run_key) DO NOTHING RETURNING id",[key,source,s.mode,s.recipient]);
+ if(!c.length)return {skipped:"Already claimed"};
+ const id=c[0].id;
+ try{
+  const a=await activityFor(s),email=await compose(a);
+  if(s.subjectPrefix)email.subject=s.subjectPrefix+" "+email.subject;
+  if(s.aiInstructions)email.body=s.aiInstructions+"\n\n"+email.body;
+  const g=await gmail(),raw=encodeMail(email.subject,email.body,s.recipient,s.cc,s.bcc);
+  const out=s.mode==="draft"?await g.users.drafts.create({userId:"me",requestBody:{message:{raw}}}):await g.users.messages.send({userId:"me",requestBody:{raw}});
+  await sql.unsafe("UPDATE email_automation_history SET status=$2,gmail_id=$3,period=$4 WHERE id=$1",[id,s.mode==="draft"?"drafted":"sent",out.data.id||"",a.period]);
+  return {success:true,mode:s.mode,period:a.period};
+ }catch(e){await sql.unsafe("UPDATE email_automation_history SET status='needs_review',error=$2 WHERE id=$1",[id,String(e.message).slice(0,500)]).catch(()=>{});throw e;}
+}
+app.get("/api/automation/settings",guard,async(req,res)=>{let sql;try{sql=db();const settings=await loadAutomation(sql);res.json({settings,nextRun:settings.enabled?nextAutomationRun(settings):null});}catch(e){fail(res,e)}finally{if(sql)await sql.end()}});
+app.put("/api/automation/settings",guard,async(req,res)=>{let sql;try{const settings=cleanSettings(req.body||{});sql=db();await ensureAutomation(sql);await sql.unsafe("UPDATE email_automation_settings SET settings=$1::jsonb,updated_at=now() WHERE id=1",[JSON.stringify(settings)]);res.json({settings,nextRun:settings.enabled?nextAutomationRun(settings):null});}catch(e){fail(res,e)}finally{if(sql)await sql.end()}});
+app.get("/api/automation/history",guard,async(req,res)=>{let sql;try{sql=db();await ensureAutomation(sql);const h=await sql.unsafe("SELECT id,source,mode,status,recipient,period,gmail_id,error,created_at FROM email_automation_history ORDER BY id DESC LIMIT 100");res.json({history:h.map(x=>({...x,id:String(x.id)}))});}catch(e){fail(res,e)}finally{if(sql)await sql.end()}});
+app.post("/api/automation/run",guard,async(req,res)=>{let sql;try{sql=db();const s=await loadAutomation(sql);if(s.mode==="send"&&req.body?.confirmation!=="SEND")throw bad("Confirm SEND to send email.");res.json(await performAutomation(sql,s,"manual"));}catch(e){fail(res,e)}finally{if(sql)await sql.end()}});
+app.post("/api/automation/test",guard,async(req,res)=>{let sql;try{
+ const to=String(req.body?.recipient||"").trim();if(!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(to)||req.body?.confirmation!=="TEST")throw bad("Provide a valid test recipient and TEST confirmation.");
+ sql=db();await ensureAutomation(sql);
+ const client=await gmail(),sent=await client.users.messages.send({userId:"me",requestBody:{raw:encodeMail("GATP automation connection test","This is a test only. No client Slack data is included.",to)}});
+ await sql.unsafe("INSERT INTO email_automation_history(source,mode,status,recipient,gmail_id) VALUES('test','send','sent',$1,$2)",[to,sent.data.id||""]);res.json({success:true});
+ }catch(e){fail(res,e)}finally{if(sql)await sql.end()}});
+
 app.use((req,res)=>res.sendFile(path.join(here,"public","index.html")));
 if(cfg("NODE_ENV")!=="production")app.listen(Number(cfg("PORT"))||3000);
 export default app;
