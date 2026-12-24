@@ -203,8 +203,10 @@ async function ensureAutomation(sql){
  await sql.unsafe("INSERT INTO email_automation_settings(id,settings) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING",[JSON.stringify({...DEFAULT_AUTOMATION,recipient:cfg("EMAIL_RECIPIENT"),slackChannel:cfg("SLACK_CHANNEL_ID")})]);
 }
 async function loadAutomation(sql){await ensureAutomation(sql);return cleanSettings((await sql.unsafe("SELECT settings FROM email_automation_settings WHERE id=1"))[0].settings);}
+const ZONED_FORMATTERS=new Map();
 function zonedParts(date,tz){
- const v=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date).map(x=>[x.type,x.value]));
+ if(!ZONED_FORMATTERS.has(tz))ZONED_FORMATTERS.set(tz,new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}));
+ const v=Object.fromEntries(ZONED_FORMATTERS.get(tz).formatToParts(date).map(x=>[x.type,x.value]));
  return {date:v.year+"-"+v.month+"-"+v.day,day:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(v.weekday),hour:Number(v.hour),minute:Number(v.minute)};
 }
 function nextAutomationRun(s){
