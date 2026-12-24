@@ -1,4 +1,3 @@
-
 {
   "version": 2,
   "builds": [
@@ -8,16 +7,18 @@
       "config": {
         "includeFiles": "public/**"
       }
-    },
-    {
-      "src": "public/**",
-      "use": "@vercel/static"
     }
   ],
   "routes": [
     {
       "src": "/(.*)",
       "dest": "server.js"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/send",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
