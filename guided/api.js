@@ -57,7 +57,7 @@ Use style notes only for tone. Never invent facts, names, amounts, links or date
 Start Hi [greeting], then Hope you are doing well. Introduce the full reporting dates.
 Use separate bullets per completed task and per account with its updated-through date.
 Include each approved report name and exact URL for review. Ask politely for help with pending items
-in a numbered list preserving each owner, invoice, amount, action and reason. Omit empty sections.
+in a numbered list preserving each owner, invoice, amount, action and reason. Include additional tasks in a separate section when provided. Treat multiline task details as separate tasks where appropriate. Omit empty sections.
 Use absolute dates when supported. If a relative date cannot be resolved reliably, preserve it without guessing. Omit missing facts and dates. If greeting is missing use Hi there. No markdown or placeholders.
 Close with Thank you, then GATP Team. Include client and dates in subject.`;
 
@@ -88,7 +88,7 @@ export async function guided(action, data, deps) {
   }
   if (action==="preview") {
     const {client,greeting,from,till,updates,reports,tone,notes,zone} = data;
-    requireValue(Array.isArray(updates) && updates.every(u=>typeof u.detail==="string" && ["Completed","Account","Pending"].includes(u.kind)),"Invalid report items.");
+    requireValue(Array.isArray(updates) && updates.every(u=>typeof u.detail==="string" && ["Completed","Account","Pending","Additional"].includes(u.kind)),"Invalid report items.");
     if (!updates.length && !(reports||[]).length) return {subject:client?.trim() ? client.trim()+" – Work Status Update" : "Work Status Update",body:"Hi "+(greeting?.trim()||"there")+",\n\nHope you are doing well.\n\nThank you,\nGATP Team"};
     let period="";
     try { period=reportRange({from,till},zone).period; } catch { /* Incomplete dates do not block preview. */ }

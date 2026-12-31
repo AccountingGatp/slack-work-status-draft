@@ -1,158 +1,42 @@
 "use strict";
-const $ = id => document.getElementById(id);
-const value = id => $(id).value.trim();
-const read = ids => Object.fromEntries(ids.split(" ").map(id=>[id,value(id)]));
-const pageIds = ["details","updates","preview","done"];
-let password, settings, snapshot, report;
-function notice(text="") {
-  $("status").hidden=!text;
-  $("status").textContent=text;
+const $=id=>document.getElementById(id);
+const val=id=>$(id).value.trim();
+const read=ids=>Object.fromEntries(ids.split(" ").map(id=>[id,val(id)]));
+let password,settings,busy=false;
+function notice(message=""){ $("status").textContent=message; $("status").hidden=!message; }
+async function api(action,data={}){
+ const res=await fetch("/api/guided/"+action,{method:"POST",headers:{Authorization:"Bearer "+password,"Content-Type":"application/json"},body:JSON.stringify(data)});
+ const result=await res.json(); if(!res.ok)throw Error(result.error||"Request failed."); return result;
 }
-function page(id) {
-  notice();
-  pageIds.forEach(name=>$(name).hidden=name!==id);
-  document.querySelectorAll("nav span").forEach((el,i)=>el.toggleAttribute("aria-current",pageIds[i]===id));
-  window.scrollTo(0,0);
+async function run(fn){if(busy)return;busy=true;for(const id of ["fetch","generate","save"])$(id).disabled=true;notice("Working…");try{await fn();}catch(e){notice(e.message);}finally{busy=false;for(const id of ["fetch","generate","save"])$(id).disabled=false;}}
+function fields(){return {...read("client greeting from till channel since"),zone:settings.zone};}
+function localPreview(){
+ const f=fields();const sections=[["Completed Tasks",val("completed")],["Pending Tasks",val("pending")],["Additional Tasks",val("additional")]];
+ $("subject").value=[f.client,"Work Status Update",f.from&&f.till?f.from+" to "+f.till:""].filter(Boolean).join(" – ");
+ $("body").value=["Hi "+(f.greeting||"there")+",","Hope you are doing well.",...sections.filter(x=>x[1]).map(x=>x.join("\n")),"Thank you,\nGATP Team"].join("\n\n");
 }
-async function api(action,body={}) {
-  const response=await fetch("/api/guided/"+action,{method:"POST",
-    headers:{Authorization:"Bearer "+password,"Content-Type":"application/json"},body:JSON.stringify(body)});
-  const data=await response.json();
-  if(!response.ok) throw Error(data.error || "Request failed.");
-  return data;
-}
-function submit(id,handler) {
-  $(id).onsubmit=async event=>{
-    event.preventDefault();
-    if($(id).inert) return;
-    $(id).inert=true;
-    notice("Working…");
-    try { await handler(); }
-    catch(error){ notice(error.message); }
-    finally { $(id).inert=false; }
-  };
-}
-document.querySelectorAll("[data-back]").forEach(el=>el.onclick=()=>page(el.dataset.back));
-submit("login",async()=>{
-  password=$("password").value;
-  settings=await api("setup");
-  $("password").value="";
-  $("login").hidden=true;
-  $("workspace").hidden=false;
-  for(const key of ["channel","to","cc","bcc"]) $(key).value=settings[key]||"";
-  $("zone").textContent=settings.zone;
-  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:settings.zone}).format(new Date());
-  const day=new Date(today);
-  const shift=n=>new Date(+day-(day.getUTCDay()+n)*86400000).toISOString().slice(0,10);
-  $("from").max=$("till").max=today;
-  $("from").value=shift(7);
-  $("till").value=shift(1);
-  $("since").value=shift(37);
-  page("details");
+$("login").onsubmit=e=>{e.preventDefault();run(async()=>{
+ password=$("password").value;settings=await api("setup");$("password").value="";
+ for(const id of ["channel","to","cc","bcc"])$(id).value=settings[id]||"";
+ $("zone").textContent=settings.zone;
+ const today=new Intl.DateTimeFormat("sv-SE",{timeZone:settings.zone}).format(new Date());
+ const day=new Date(today);const shift=n=>new Date(+day-(day.getUTCDay()+n)*86400000).toISOString().slice(0,10);
+ $("from").value=shift(7);$("till").value=shift(1);$("since").value=shift(37);
+ $("login").hidden=true;$("workspace").hidden=false;localPreview();notice();
+});};
+$("fetch").onclick=()=>run(async()=>{
+ const result=await api("extract",fields());
+ const groups={completed:[],pending:[],additional:[]};
+ for(const item of result.items||[]){const key=item.kind==="Pending"?"pending":item.kind==="Completed"||item.kind==="Account"?"completed":"additional";groups[key].push(item.detail+(item.through?" — updated through "+item.through:""));}
+ for(const key of Object.keys(groups)){const existing=$(key).value.trim();const lines=groups[key].filter(line=>!existing.split("\n").includes(line));$(key).value=[existing,...lines].filter(Boolean).join("\n");}
+ $("messages").textContent=[...(result.items||[]).filter(x=>x.question).map(x=>x.detail+": "+x.question),...(result.rows||[]).map(x=>x.date+" · "+x.text)].join("\n\n");
+ $("evidence").hidden=!$("messages").textContent;$("freshness").textContent="Updates changed — preview again";notice("Slack updates added. Edit or remove any text.");
 });
-function details(){return {...read("client greeting mode channel from till"),zone:settings.zone,
-  since:value("mode")==="manual"?"":value("since")};}
-$("details").oninput=()=>{
-  const manual=value("mode")==="manual";
-  $("since").disabled=$("slack").hidden=manual;
-  $("start").textContent=manual?"Enter updates →":"Fetch Slack updates →";
-  $("resume").hidden=snapshot!==JSON.stringify(details());
-};
-$("resume").onclick=()=>page("updates");
-function element(parent,tag,text) {
-  const el=document.createElement(tag);
-  el.textContent=text;
-  parent.append(el);
-  return el;
-}
-function item(data={},rows=[]) {
-  const card=element($("items"),"article","");
-  card.innerHTML=`<label>Activity<select class="kind"><option>Completed</option><option>Account</option><option>Pending</option><option>Exclude</option></select></label>
-    <label><span></span><textarea></textarea></label>
-    <label>Updated through<input type="date"></label>`;
-  const kind=card.querySelector("select"), detail=card.querySelector("textarea");
-  const [date]=card.querySelectorAll("input");
-  kind.value=data.kind||"Completed";
-  detail.value=data.detail||"";
-  date.value=data.through||"";
-  if(data.question) card.insertBefore(element(card,"p",data.question),detail.parentNode);
-  const sources=(data.sources||[]).map(id=>rows[id-1]).filter(Boolean);
-  if(sources.length){
-    const view=element(card,"details","");
-    element(view,"summary","Check Slack evidence");
-    for(const row of sources) element(view,"p",source(row));
-  }
-  kind.onchange=()=>{
-    const excluded=kind.value==="Exclude";
-    detail.disabled=detail.parentNode.hidden=excluded;
-    date.disabled=date.parentNode.hidden=kind.value!=="Account";
-    card.querySelector("span").textContent=kind.value==="Account"?"Account name":
-      kind.value==="Pending"?"Owner, vendor, invoice, amount, request and reason (as applicable)":"Work completed, including names and dates";
-  };
-  kind.onchange();
-}
-function source(row){
-  return (row.parent?"Thread parent · "+row.parent.date+"\n"+row.parent.text+"\nReply · ":"")+
-    row.date+" · "+row.author+"\n"+row.text;
-}
-submit("details",async()=>{
-  const fields=details();
-  if(fields.from>fields.till) throw Error("Check the date order.");
-  const manual=fields.mode==="manual";
-  if(!manual && fields.since>fields.from) throw Error("Start the thread search on or before the From date.");
-  if(snapshot && !confirm("Replace your existing updates and report links?")) return notice();
-  notice("Reading Slack updates…");
-  const {rows,items}=manual?{rows:[],items:[]}:await api("extract",fields);
-  snapshot=JSON.stringify(fields);
-  $("replace").hidden=$("resume").hidden=false;
-  $("messages").replaceChildren();
-  rows.forEach((r,i)=>element($("messages"),"p",(i+1)+". "+source(r)));
-  $("originals").hidden=!rows.length;
-  $("counts").textContent=manual?"Add completed work, account dates or pending requests.":
-    rows.length+" messages including "+rows.filter(r=>r.parent).length+" replies · "+items.length+" suggested items."+
-    (!items.length?" Try another range or enter updates manually.":"");
-  $("items").replaceChildren();
-  $("reports").replaceChildren();
-  $("notes").value="";
-  $("add").hidden=false;
-  items.forEach(data=>item(data,rows));
-  if(!items.length) item();
-  page("updates");
+for(const id of ["client","greeting","from","till","completed","pending","additional"])$(id).oninput=()=>{$("freshness").textContent="Updates changed — preview again";};
+$("generate").onclick=()=>run(async()=>{
+ const updates=[["Completed","completed"],["Pending","pending"],["Additional","additional"]].filter(x=>val(x[1])).map(x=>({kind:x[0],detail:val(x[1]),through:""}));
+ try{const draft=await api("preview",{...fields(),updates,reports:[],tone:"Professional and friendly",notes:""});$("subject").value=draft.subject;$("body").value=draft.body;notice();}
+ catch(e){localPreview();notice("Basic preview shown. AI formatting unavailable: "+e.message);}
+ $("freshness").textContent="Editable draft";
 });
-document.querySelectorAll("[data-kind]").forEach(button=>button.onclick=()=>item({kind:button.dataset.kind}));
-$("link").onclick=()=>{
-  const row=element($("reports"),"div","");
-  row.className="pair";
-  row.innerHTML='<label>Report name<input required placeholder="Accounts Receivable"></label><label>HTTPS link<input type="url" required pattern="https://.+" placeholder="https://"></label><button type="button" class="quiet">Remove link</button>';
-  row.querySelector("button").onclick=()=>row.remove();
-};
-async function generatePreview(){
-  const updates=[];
-  for(const card of $("items").children){
-    const kind=card.querySelector("select").value;
-    const detail=card.querySelector("textarea").value.trim();
-    if(kind==="Exclude" || !detail) continue;
-    updates.push({kind,detail,through:kind==="Account"?card.querySelector("input").value:""});
-  }
-  const reports=Array.from($("reports").children,row=>{
-    const [name,url]=row.querySelectorAll("input");
-    return {name:name.value.trim(),url:url.value.trim()};
-  }).filter(r=>r.name && /^https:\/\/\S+$/.test(r.url));
-  const {client,greeting,from,till,zone}=details();
-  const draft=await api("preview",{client,greeting,from,till,zone,updates,reports,...read("tone notes")});
-  $("subject").value=draft.subject;
-  $("body").value=draft.body;
-  page("preview");
-}
-submit("updates",generatePreview);
-$("earlyPreview").onclick=async()=>{
-  $("details").inert=true;
-  notice("Preparing email…");
-  try {await generatePreview();} catch(error){notice(error.message);}
-  finally {$("details").inert=false;}
-};
-submit("preview",async()=>{
-  const draft=read("subject body to cc bcc");
-  await api("draft",draft);
-  page("done");
-});
+$("save").onclick=()=>run(async()=>{const draft=read("to cc bcc subject body");await api("draft",draft);notice("Saved to Gmail Drafts. No email was sent.");});
