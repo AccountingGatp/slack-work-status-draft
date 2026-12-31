@@ -1,0 +1,39 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3f6fa;color:#132c44;font:15px/1.55 system-ui,sans-serif}
+header,nav,.actions,.check{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#102840;color:#c1d4e5;padding:16px 5vw;font-size:14px}
+strong{font-size:21px;color:white;letter-spacing:1px}
+strong span{color:#69dcca}
+a,summary{color:#096c65;font-weight:600;cursor:pointer}
+header a{color:white;text-decoration:none}
+main{width:min(780px,94%);margin:36px auto}
+nav{margin-bottom:22px;gap:5px;color:#60758d;font-size:14px}
+nav span{flex:1;padding:10px 3px;border-bottom:3px solid #dde5ed}
+nav [aria-current]{color:#006d64;border-color:#008579;font-weight:bold}
+form,section{background:white;border-radius:18px;padding:clamp(18px,5vw,44px);border:1px solid #dde5ee;box-shadow:0 10px 32px #163d6509}
+#login{max-width:460px;margin:10vh auto 0}
+small{color:#006d64;letter-spacing:1.6px;font-weight:bold}
+h1{font-size:clamp(25px,4vw,33px);letter-spacing:-1px;margin:6px 0}
+p,footer{color:#52677c;margin:6px 0 20px}
+footer{text-align:center;font-size:12px;margin:24px auto}
+h2{font-size:18px;margin:26px 0 8px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0}
+input,select,textarea,button{font:inherit;color:inherit;background:white;border:1px solid #b9cbd9;border-radius:9px;padding:11px 12px}
+input,select,textarea{display:block;width:100%;min-width:0;margin-top:6px;font-size:16px;font-weight:400}
+textarea{resize:vertical;min-height:90px}
+button{cursor:pointer;background:#066d65;border:0;color:white;font-weight:600}
+button:hover{filter:brightness(.92)}
+button:disabled{opacity:.45;cursor:default}
+.quiet,#add button{color:#145b62;background:#e7f4f3}
+.actions{margin-top:22px;flex-wrap:wrap}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 16px}
+.panel,details,article,.check,#status{padding:16px;background:#f4f8fc;border-radius:12px;margin:14px 0;border:1px solid #dde6ef;overflow-wrap:anywhere}
+.check{justify-content:start;background:#ebf7f3}
+.check input{width:18px;height:18px;margin:0;flex:none}
+#status{position:sticky;bottom:12px;background:#fff3d6;color:#703e0a;border-color:#ebcd87}
+#facts,#messages,article details{white-space:pre-wrap}
+#messages{max-height:360px;overflow:auto}
+#messages p{border-top:1px solid #d6dfed;padding-top:10px}
+article p{margin:8px 0}
+@media(max-width:560px){nav{font-size:12px}header{font-size:12px}.actions button{width:100%}nav span{display:grid;text-align:center}input{max-width:100%}}

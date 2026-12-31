@@ -139,6 +139,12 @@ app.post("/api/preview",guard,async(req,res)=>{
     res.json({...mail,period:activity.period,count:activity.messages.length});}
   catch(e){fail(res,e)}
 });
+app.post("/api/guided/:action", guard, async (req,res) => {
+  try {
+    const { guided } = await import("./guided/api.js");
+    res.json(await guided(req.params.action, req.body || {}, {cfg,db,loadAutomation,gmail,encodeMail}));
+  } catch (error) { fail(res,error); }
+});
 app.post("/api/draft",guard,async(req,res)=>{
   try {
     const subject=String(req.body?.subject||"").trim(),body=String(req.body?.body||"").trim();
