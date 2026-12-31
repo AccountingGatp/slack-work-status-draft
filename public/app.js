@@ -16,6 +16,7 @@ async function refresh() {
   $("ai").textContent=status.ai?"Ready":"Needs setup";
   $("autosend").textContent=status.schedule.enabled?"On":"Off";
   const s=status.schedule;
+  setReportDates(s.timezone);
   $("schedule").textContent=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][s.day]+" at "+String(s.hour).padStart(2,"0")+":"+String(s.minute).padStart(2,"0")+" ("+s.timezone+")";
   $("recipient").textContent=s.recipient||"Not configured";
   await loadSettings();await loadHistory();
@@ -29,10 +30,24 @@ $("loginform").addEventListener("submit",async event=>{
   access=password;$("password").value="";$("gate").hidden=true;$("workspace").hidden=false;await refresh();
  }catch(e){$("loginerror").textContent=e.message}
 });
+function setReportDates(timeZone) {
+ const today = new Intl.DateTimeFormat("sv-SE",{timeZone}).format(new Date());
+ $("report-zone").textContent=timeZone;
+ $("from").max=$("till").max=today;
+ if (!$("from").value && !$("till").value) {
+   const date = new Date(today);
+   const sunday = date.getTime() - date.getUTCDay()*86400000;
+   $("from").value=new Date(sunday-7*86400000).toISOString().slice(0,10);
+   $("till").value=new Date(sunday-86400000).toISOString().slice(0,10);
+ }
+}
 $("generate").addEventListener("click",async()=>{
+ if (!$("from").reportValidity() || !$("till").reportValidity()) return;
+ const from=$("from").value, till=$("till").value;
+ if (from>till) return show("Till must be on or after From.","error");
  const b=$("generate");b.disabled=true;show("Reading Slack and preparing your email...");
  try {
-  const d=await call("/api/preview","POST");
+  const d=await call("/api/preview","POST",{from,till});
   $("subject").value=d.subject;$("body").value=d.body;
   $("save").disabled=false;$("copy").disabled=false;
   show("Preview ready for "+d.period+" from "+d.count+" Slack messages. Review before saving.","success");
@@ -67,6 +82,7 @@ function populateSettings(s,nextRun){
  const timezone=$("setting-timezone");
  if(![...timezone.options].some(o=>o.value===s.timezone)){const o=document.createElement("option");o.value=s.timezone;o.textContent=s.timezone;timezone.appendChild(o);}
  timezone.value=s.timezone;
+ setReportDates(s.timezone);
  const radio=document.querySelector('input[name="setting-mode"][value="'+s.mode+'"]');if(radio)radio.checked=true;
  $("setting-recipient").value=s.recipient||"";$("setting-cc").value=s.cc||"";$("setting-bcc").value=s.bcc||"";
  $("setting-channel").value=s.slackChannel||"";$("setting-prefix").value=s.subjectPrefix||"";
