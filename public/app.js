@@ -8,6 +8,7 @@ async function call(url,method="GET",body) {
  return data;
 }
 async function refresh() {
+ $("service-error").hidden=true;
  try {
   const status=await call("/api/status");
   $("slack").textContent=status.slack?"Connected":"Needs setup";
@@ -18,7 +19,7 @@ async function refresh() {
   $("schedule").textContent=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][s.day]+" at "+String(s.hour).padStart(2,"0")+":"+String(s.minute).padStart(2,"0")+" ("+s.timezone+")";
   $("recipient").textContent=s.recipient||"Not configured";
   await loadSettings();await loadHistory();
- }catch(e){show(e.message,"error")}
+ }catch(e){$("service-error").textContent=e.message;$("service-error").hidden=false}
 }
 $("loginform").addEventListener("submit",async event=>{
  event.preventDefault();const password=$("password").value;
@@ -49,7 +50,7 @@ $("copy").addEventListener("click",async()=>{
 });
 $("connect").addEventListener("click",async()=>{
  try {const d=await call("/api/auth/google");if(!d.url?.startsWith("https://accounts.google.com/"))throw Error("Invalid Google authorization URL");window.location.assign(d.url)}
- catch(e){show(e.message,"error")}
+ catch(e){$("service-error").textContent=e.message;$("service-error").hidden=false}
 });
 $("refresh").addEventListener("click",refresh);
 
@@ -130,3 +131,18 @@ $("send-test").addEventListener("click",async()=>{
  try{await call("/api/automation/test","POST",{recipient:to,confirmation:"TEST"});actionNotice("Test email sent to "+to+".","success");await loadHistory();}
  catch(e){actionNotice(e.message,true)}finally{btn.disabled=false;}
 });
+
+function displayPage() {
+  const settings = location.hash === "#automation-settings";
+  $("email-page").hidden = settings;
+  $("automation-page").hidden = !settings;
+  const page = settings ? "#automation-settings" : "#dashboard";
+  for (const link of document.querySelectorAll(".sidebar .nav")) {
+    if (link.hash === page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = (settings ? "Automation Settings" : "Email Dashboard") + " · GATP";
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", displayPage);
+displayPage();
