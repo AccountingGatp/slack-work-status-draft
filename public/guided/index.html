@@ -10,16 +10,16 @@
 <header><div><strong>GATP<span>.</span></strong> &nbsp; / &nbsp; Guided reports</div><a href="/">Email Dashboard ↗</a></header>
 <main>
 <form id="login"><small>GATP SOLUTIONS</small><h1>Guided reports</h1>
-<p>Review each update before preparing a Gmail draft.</p>
+<p>Prepare a client email draft.</p>
 <label>Dashboard password<input required type="password" autocomplete="current-password" id="password"></label>
 <button>Open workspace →</button></form>
 <div id="workspace" hidden>
-<nav><span>1　Details</span><span>2　Updates</span><span>3　Review</span><span>4　Preview</span></nav>
+
 <form id="details" hidden>
 <small>01 / REPORT DETAILS</small><h1>Who is this report for?</h1>
 <p>Changes stay in this tab until you save a draft. Reloading clears your work.</p>
-<div class="pair"><label>Client or company<input id="client" required placeholder="Company name"></label>
-<label>Greeting name<input id="greeting" required placeholder="First name or team"></label></div>
+<div class="pair"><label>Client or company<input id="client" placeholder="Company name"></label>
+<label>Greeting name<input id="greeting" placeholder="First name or team"></label></div>
 <div class="pair"><label>From<input id="from" required type="date"></label><label>Till<input id="till" required type="date"></label></div>
 <p>Both dates included · <b id="zone"></b></p>
 <h2>How would you like to start?</h2>
@@ -30,29 +30,23 @@
 <p>Only messages and replies within your report dates count. Earlier parents provide context. Threads started before this search date are excluded.</p>
 </div>
 <p id="replace" hidden>Fetching again replaces your current work items.</p>
-<div class="actions"><button type="button" class="quiet" id="resume" hidden>Keep existing updates</button><button id="start">Fetch Slack updates →</button></div>
+<div class="actions"><button type="button" class="quiet" id="resume" hidden>Keep existing updates</button><button type="button" id="earlyPreview" class="quiet">Preview email</button><button id="start">Fetch Slack updates →</button></div>
 </form>
-<form id="updates" hidden>
+<form id="updates" novalidate hidden>
 <small>02 / WORK UPDATES</small><h1>What happened this period?</h1>
 <p id="counts"></p>
 <details id="originals"><summary>View original Slack messages</summary><div id="messages"></div></details>
-<p>Check names, amounts and dates against the source. Use full calendar dates. Exclude internal conversations and resolved requests.</p>
+<p>Edit or exclude updates as needed. Questions are optional reminders.</p>
 <div id="items"></div>
 <div class="actions" id="add"><button type="button" data-kind="Completed">+ Completed work</button><button type="button" data-kind="Account">+ Account update</button><button type="button" data-kind="Pending">+ Pending item</button></div>
 <h2>Any reports to share?</h2>
 <div id="reports"></div><button class="quiet" id="link" type="button">+ Add report link</button>
-<h2>How should the email read?</h2>
+<details><summary>Writing preferences (optional)</summary>
 <label>Tone<select id="tone"><option>Professional and friendly</option><option>Formal</option><option>Concise</option></select></label>
 <label>Writing preferences (optional)<textarea id="notes" placeholder="Add style preferences here. Put factual updates above."></textarea></label>
-<div class="actions"><button type="button" class="quiet" data-back="details">← Details</button><button>Review inputs →</button></div>
+</details><div class="actions"><button type="button" class="quiet" data-back="details">← Details</button><button>Preview email →</button></div>
 </form>
-<form id="review" hidden>
-<small>03 / INPUT REVIEW</small><h1>Verify the facts</h1>
-<p>Only the information below will go to the email composer.</p>
-<div id="facts" class="panel"></div>
-<label class="check"><input type="checkbox" required id="verified">I checked the dates, names, amounts, links and status of each item.</label>
-<div class="actions"><button type="button" class="quiet" data-back="updates">← Edit inputs</button><button id="generate" disabled>Generate email preview →</button></div>
-</form>
+
 <form id="preview" hidden>
 <small>04 / EMAIL PREVIEW</small><h1>Review your email</h1>
 <p>Confirm all recipients, including copied addresses from Automation Settings. Changes here apply only to this draft.</p>
@@ -60,8 +54,8 @@
 <div class="pair"><label>Cc<input id="cc" type="email" multiple></label><label>Bcc<input id="bcc" type="email" multiple></label></div>
 <label>Subject<input required id="subject" maxlength="300"></label>
 <label>Email body<textarea id="body" required maxlength="50000" rows="18"></textarea></label>
-<label class="check"><input type="checkbox" required id="approved">I reviewed this email and its recipients.</label>
-<div class="actions"><button type="button" class="quiet" data-back="review">← Review or regenerate</button><button id="save" disabled>Save to Gmail Drafts</button></div>
+
+<div class="actions"><button type="button" class="quiet" data-back="updates">← Edit updates</button><button id="save">Save to Gmail Drafts</button></div>
 </form>
 <section hidden id="done"><small>GMAIL DRAFTS</small><h1>Draft saved</h1><p>Open Gmail to review and send your message.</p><a href="/guided/">Start another report →</a></section>
 </div>

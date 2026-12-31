@@ -30,14 +30,14 @@ test("incomplete thread access fails instead of returning a partial report",asyn
   await assert.rejects(collect(api,"C",{oldest:"0",latest:"20"},"0","UTC"),/missing_scope/);
 });
 
-test("preview and draft need explicit confirmations",async()=>{
-  await assert.rejects(guided("preview",{},{}),/Verify/);
+test("preview and draft reject malformed input",async()=>{
+  await assert.rejects(guided("preview",{},{}),/Invalid report/);
   await assert.rejects(guided("draft",{},{}),/Review/);
   await assert.rejects(guided("send",{},{}),/Unknown/);
 });
 
 test("only creates drafts using reviewed addresses",async()=>{
-  const input={subject:"Test",body:"Body",approved:true,to:"a@example.org",cc:"b@example.org"};
+  const input={subject:"Test",body:"Body",to:"a@example.org",cc:"b@example.org"};
   const deps={encodeMail:(...args)=>args,gmail:async()=>({users:{drafts:{create:async req=>{
     assert.deepEqual(req.requestBody.message.raw,["Test","Body",input.to,input.cc,""]);
     return {data:{id:"draft"}};

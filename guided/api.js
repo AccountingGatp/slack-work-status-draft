@@ -58,7 +58,7 @@ Start Hi [greeting], then Hope you are doing well. Introduce the full reporting 
 Use separate bullets per completed task and per account with its updated-through date.
 Include each approved report name and exact URL for review. Ask politely for help with pending items
 in a numbered list preserving each owner, invoice, amount, action and reason. Omit empty sections.
-Use absolute dates including year, never yesterday or last week. No markdown or placeholders.
+Use absolute dates when supported. If a relative date cannot be resolved reliably, preserve it without guessing. Omit missing facts and dates. If greeting is missing use Hi there. No markdown or placeholders.
 Close with Thank you, then GATP Team. Include client and dates in subject.`;
 
 async function ai(cfg, instructions, data, schema) {
@@ -76,8 +76,8 @@ async function ai(cfg, instructions, data, schema) {
 export async function guided(action, data, deps) {
   const {cfg,db,loadAutomation,gmail,encodeMail} = deps;
   if (action==="draft") {
-    const {subject,body,to,cc="",bcc="",approved} = data;
-    requireValue(approved===true && typeof subject==="string" && subject.trim() && typeof body==="string" &&
+    const {subject,body,to,cc="",bcc=""} = data;
+    requireValue(typeof subject==="string" && subject.trim() && typeof body==="string" &&
       body.trim() && body.length<=50000,"Review the subject and message before saving.");
     requireValue(to && [to,cc,bcc].every(v=>typeof v==="string" && !/[\r\n]/.test(v) &&
       (!v || v.split(",").every(a=>/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(a.trim())))),"Check recipient addresses.");
@@ -87,11 +87,11 @@ export async function guided(action, data, deps) {
     return {id:draft.data.id};
   }
   if (action==="preview") {
-    const {client,greeting,from,till,updates,reports,tone,notes,verified,zone} = data;
-    requireValue(verified===true && client?.trim() && greeting?.trim() && Array.isArray(updates) && updates.length &&
-      updates.every(u=>u.detail?.trim() && ["Completed","Account","Pending"].includes(u.kind) &&
-        (u.kind!=="Account" || /^\d{4}-\d\d-\d\d$/.test(u.through))),"Verify all report items first.");
-    const {period} = reportRange({from,till},zone);
+    const {client,greeting,from,till,updates,reports,tone,notes,zone} = data;
+    requireValue(Array.isArray(updates) && updates.every(u=>typeof u.detail==="string" && ["Completed","Account","Pending"].includes(u.kind)),"Invalid report items.");
+    if (!updates.length && !(reports||[]).length) return {subject:client?.trim() ? client.trim()+" – Work Status Update" : "Work Status Update",body:"Hi "+(greeting?.trim()||"there")+",\n\nHope you are doing well.\n\nThank you,\nGATP Team"};
+    let period="";
+    try { period=reportRange({from,till},zone).period; } catch { /* Incomplete dates do not block preview. */ }
     return ai(cfg,compose,{client,greeting,period,updates,reports,tone,notes},object({subject:string,body:string}));
   }
   requireValue(["setup","extract"].includes(action),"Unknown action.");
