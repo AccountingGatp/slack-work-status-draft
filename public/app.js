@@ -27,7 +27,7 @@ $("loginform").addEventListener("submit",async event=>{
  try {
   const response=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
   const data=await response.json();if(!response.ok)throw Error(data.error||"Login failed");
-  access=password;$("password").value="";$("gate").hidden=true;$("workspace").hidden=false;await refresh();
+  access=password;$("password").value="";$("gate").hidden=true;$("workspace").hidden=false;displayPage();await refresh();
  }catch(e){$("loginerror").textContent=e.message}
 });
 function setReportDates(timeZone) {
@@ -149,15 +149,17 @@ $("send-test").addEventListener("click",async()=>{
 });
 
 function displayPage() {
-  const settings = location.hash === "#automation-settings";
-  $("email-page").hidden = settings;
-  $("automation-page").hidden = !settings;
-  const page = settings ? "#automation-settings" : "#dashboard";
+  const page = location.hash === "#automation-settings" ? "#automation-settings" : location.hash === "#dashboard" ? "#dashboard" : "#guided";
+  $("guided-page").hidden = page !== "#guided";
+  $("email-page").hidden = page !== "#dashboard";
+  $("automation-page").hidden = page !== "#automation-settings";
+  document.querySelector("main.main").classList.toggle("guided-active",page==="#guided");
   for (const link of document.querySelectorAll(".sidebar .nav")) {
     if (link.hash === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = (settings ? "Automation Settings" : "Email Dashboard") + " · GATP";
+  document.title = (page === "#guided" ? "Guided Email Report" : page === "#dashboard" ? "Email Dashboard" : "Automation Settings") + " · GATP";
+  if (access && page === "#guided" && window.initGuidedReport) window.initGuidedReport();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", displayPage);

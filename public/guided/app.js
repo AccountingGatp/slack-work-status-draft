@@ -1,29 +1,29 @@
+(()=>{
 "use strict";
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById("g-"+id);
 const val=id=>$(id).value.trim();
 const read=ids=>Object.fromEntries(ids.split(" ").map(id=>[id,val(id)]));
-let password,settings,busy=false;
+let settings,busy=false;
 function notice(message=""){ $("status").textContent=message; $("status").hidden=!message; }
-async function api(action,data={}){
- const res=await fetch("/api/guided/"+action,{method:"POST",headers:{Authorization:"Bearer "+password,"Content-Type":"application/json"},body:JSON.stringify(data)});
- const result=await res.json(); if(!res.ok)throw Error(result.error||"Request failed."); return result;
-}
-async function run(fn){if(busy)return;busy=true;for(const id of ["fetch","generate","save"])$(id).disabled=true;notice("Working…");try{await fn();}catch(e){notice(e.message);}finally{busy=false;for(const id of ["fetch","generate","save"])$(id).disabled=false;}}
+function api(action,data={}){return call("/api/guided/"+action,"POST",data);}
+async function run(fn){if(busy)return;busy=true;for(const id of ["fetch","generate","save"])$(id).disabled=true;notice("Working…");try{await fn();}catch(e){notice(e.message);if(!settings)$("retry").hidden=false;}finally{busy=false;for(const id of ["fetch","generate","save"])$(id).disabled=!settings;}}
 function fields(){return {...read("client greeting from till channel since"),zone:settings.zone};}
 function localPreview(){
  const f=fields();const sections=[["Completed Tasks",val("completed")],["Pending Tasks",val("pending")],["Additional Tasks",val("additional")]];
  $("subject").value=[f.client,"Work Status Update",f.from&&f.till?f.from+" to "+f.till:""].filter(Boolean).join(" – ");
  $("body").value=["Hi "+(f.greeting||"there")+",","Hope you are doing well.",...sections.filter(x=>x[1]).map(x=>x.join("\n")),"Thank you,\nGATP Team"].join("\n\n");
 }
-$("login").onsubmit=e=>{e.preventDefault();run(async()=>{
- password=$("password").value;settings=await api("setup");$("password").value="";
+window.initGuidedReport=()=>{if(settings||busy)return;run(async()=>{
+ $("retry").hidden=true;settings=await api("setup");
  for(const id of ["channel","to","cc","bcc"])$(id).value=settings[id]||"";
  $("zone").textContent=settings.zone;
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:settings.zone}).format(new Date());
  const day=new Date(today);const shift=n=>new Date(+day-(day.getUTCDay()+n)*86400000).toISOString().slice(0,10);
  $("from").value=shift(7);$("till").value=shift(1);$("since").value=shift(37);
- $("login").hidden=true;$("workspace").hidden=false;localPreview();notice();
+ localPreview();notice();
 });};
+$("retry").onclick=window.initGuidedReport;
+for(const id of ["fetch","generate","save"])$(id).disabled=true;
 $("fetch").onclick=()=>run(async()=>{
  const result=await api("extract",fields());
  const groups={completed:[],pending:[],additional:[]};
@@ -40,3 +40,5 @@ $("generate").onclick=()=>run(async()=>{
  $("freshness").textContent="Editable draft";
 });
 $("save").onclick=()=>run(async()=>{const draft=read("to cc bcc subject body");await api("draft",draft);notice("Saved to Gmail Drafts. No email was sent.");});
+
+})();

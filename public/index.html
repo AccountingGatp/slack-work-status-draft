@@ -16,10 +16,40 @@ select{width:100%;padding:12px;border:1px solid #d8e1ee;border-radius:10px;backg
 }
 @media(max-width:560px){.brand{width:100%}.sidebar{padding:12px}.sidebar .nav{padding:9px 6px}}
 .report-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:0 16px;margin-bottom:8px}
+
+/* Guided email report: scoped to keep the saved dashboard layout unchanged. */
+.main.guided-active{max-width:none;padding:20px 24px}
+#guided-page .guided-layout{display:flex;align-items:flex-start;gap:16px;width:100%}
+#guided-page .guided-editor,#guided-page .guided-preview{flex:1;min-width:0;background:#fff;border:1px solid #dde5ee;border-radius:12px;padding:18px}
+#guided-page .guided-editor{flex:1.1}
+#guided-page .guided-preview{position:sticky;top:12px}
+#guided-page h1,#guided-page h2{font-size:20px;margin:0 0 10px}
+#guided-page label{display:block;font-weight:600;font-size:14px;margin:8px 0}
+#guided-page input,#guided-page textarea{display:block;margin-top:4px;padding:8px 10px;font-weight:400;border-radius:7px}
+#guided-page textarea{height:auto;line-height:1.5;resize:vertical}
+#guided-page #g-body{min-height:360px}
+#guided-page button{background:#066d65;color:white;border-radius:7px;padding:9px 12px;font-weight:600}
+#guided-page button.quiet,#guided-page #g-retry{background:#e7f4f3;color:#145b62}
+#guided-page .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#guided-page .toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}
+#guided-page .toolbar h2{margin:0}
+#guided-page summary,#guided-page a{cursor:pointer;color:#096c65;font-weight:600}
+#guided-page pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:250px;overflow:auto}
+#guided-page #g-freshness{font-size:12px;color:#60758d}
+#guided-page #g-status{position:sticky;bottom:12px;background:#fff3d6;color:#703e0a;z-index:2}
+@media(max-width:1250px) and (min-width:1051px){.main.guided-active{padding:16px 12px}#guided-page .guided-editor,#guided-page .guided-preview{padding:12px}}
+@media(max-width:850px){#guided-page .guided-layout{flex-direction:column}#guided-page .guided-editor,#guided-page .guided-preview{width:100%;position:static}.main.guided-active{padding:12px}}
 </style></head><body>
 <div id="gate" class="overlay"><div class="login"><div class="eyebrow">GATP Solutions</div><h2>Work Status Mail</h2><p class="muted">Secure weekly Slack-to-Gmail reporting workspace.</p><form id="loginform"><div class="field"><label for="password">Dashboard password</label><input id="password" type="password" required autocomplete="current-password"></div><button class="btn primary" type="submit">Open dashboard</button></form><div id="loginerror" class="loginerror"></div></div></div>
-<div class="layout" id="workspace" hidden><aside class="sidebar"><div class="brand">GATP<span>.</span><small>WORK STATUS MAIL</small></div><a class="nav" href="/guided/">✎ &nbsp; Guided Reports</a><a class="nav" href="#dashboard">✉ &nbsp; Email Dashboard</a><a class="nav" href="#automation-settings">⚙ &nbsp; Automation Settings</a><div class="sidefoot">Weekly work updates<br>GATP Solutions</div></aside>
-<main class="main"><div id="service-error" role="alert" class="notice error" hidden></div><div id="email-page"><div class="eyebrow">Automation workspace</div><h1>Email Dashboard</h1><div class="muted">Convert Slack conversations into a professional, editable email report.</div>
+<div class="layout" id="workspace" hidden><aside class="sidebar"><div class="brand">GATP<span>.</span><small>WORK STATUS MAIL</small></div><a class="nav" href="#guided">✎ &nbsp; Guided Email Report</a><a class="nav" href="#automation-settings">⚙ &nbsp; Automation Settings</a><div class="sidefoot">Weekly work updates<br>GATP Solutions</div></aside>
+<main class="main"><div id="service-error" role="alert" class="notice error" hidden></div><div id="guided-page" hidden><div class="guided-layout"><section class="guided-editor"><h1>Guided Email Report</h1><div class="pair"><label>Client<input id="g-client" placeholder="Company name"></label><label>Greeting<input id="g-greeting" placeholder="First name or team"></label><label>From<input id="g-from" type="date"></label><label>Through<input id="g-till" type="date"></label></div>
+<div class="toolbar"><button id="g-fetch" type="button" class="quiet">Fetch Slack updates</button><details><summary>Slack options</summary><label>Channel<input id="g-channel" readonly></label><label>Search thread parents from<input id="g-since" type="date"></label><small id="g-zone"></small></details></div>
+<label>Completed Tasks<textarea id="g-completed" rows="7" placeholder="Enter completed tasks, one per line"></textarea></label>
+<label>Pending Tasks<textarea id="g-pending" rows="5" placeholder="Enter pending tasks or client requests"></textarea></label>
+<label>Additional Tasks<textarea id="g-additional" rows="4" placeholder="Other updates, report links or comments"></textarea></label>
+<details id="g-evidence" hidden><summary>Original Slack messages and optional questions</summary><pre id="g-messages"></pre></details>
+<div class="toolbar"><button id="g-generate" type="button">Preview Email</button></div></section>
+<aside class="guided-preview"><div class="toolbar"><h2>Email preview</h2><span id="g-freshness">Editable draft</span></div><label>To<input id="g-to" type="email" multiple></label><div class="pair"><label>Cc<input id="g-cc" type="email" multiple></label><label>Bcc<input id="g-bcc" type="email" multiple></label></div><label>Subject<input id="g-subject"></label><label>Message<textarea id="g-body" rows="20"></textarea></label><div class="toolbar"><button id="g-save" type="button">Save to Gmail Drafts</button><a href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener">Open Gmail</a></div><p class="muted">Drafts only. Sending stays in Gmail.</p></aside></div><div id="g-status" class="notice" role="status" hidden></div><button id="g-retry" class="btn secondary" type="button" hidden>Retry loading report settings</button></div><div id="email-page" hidden><div class="eyebrow">Automation workspace</div><h1>Email Dashboard</h1><div class="muted">Convert Slack conversations into a professional, editable email report.</div>
 <div class="stats"><div class="stat"><label>Slack source</label><strong id="slack">Checking...</strong><div class="muted">Messages</div></div><div class="stat"><label>Gmail</label><strong id="gmail">Checking...</strong><div class="muted">Draft destination</div></div><div class="stat"><label>AI composer</label><strong id="ai">Checking...</strong><div class="muted">Summary creation</div></div><div class="stat"><label>Automatic sending</label><strong id="autosend">Checking...</strong><div class="muted">Disabled by default</div></div></div>
 <div><section class="panel"><h2>Compose email update</h2><div class="muted">Generate a preview, edit the result, and save exactly what you reviewed.</div>
 <div class="report-dates">
@@ -60,4 +90,4 @@ select{width:100%;padding:12px;border:1px solid #d8e1ee;border-radius:10px;backg
 <h2 style="margin-top:24px">Delivery history</h2><div class="history-scroll"><table class="history-table"><thead><tr><th>Date</th><th>Source</th><th>Mode</th><th>Status</th><th>Recipient</th></tr></thead><tbody id="history-body"><tr><td colspan="5">Loading...</td></tr></tbody></table></div></section>
 <section class="panel"><h2>Google connection</h2><div class="muted">Secure OAuth connection. Tokens are encrypted, not printed to the browser.</div><div class="buttons"><button id="connect" class="btn secondary">Connect / Reconnect Gmail</button><button id="refresh" class="btn subtle">Refresh status</button></div></section>
 <section class="panel"><h2>Workflow</h2><ol class="steps"><li>Collect work messages from Slack.</li><li>Draft accurate completed and pending updates.</li><li>Review and edit the email.</li><li>Save to Gmail, or activate a scheduled send after testing.</li></ol></section></div></div><div class="footer">GATP Solutions · Slack · Gmail · Weekly Work Mail</div></main></div>
-<script src="/app.js" defer></script></body></html>
+<script src="/app.js" defer></script><script src="/guided/app.js" defer></script></body></html>

@@ -23,6 +23,7 @@ app.use((req,res,next) => {
   res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'");
   next();
 });
+app.get(["/guided", "/guided/", "/guided/index.html"], (req,res)=>res.redirect(302,"/#guided"));
 app.use(express.static(path.join(here, "public")));
 function fail(res,e) {
   console.error(e.message);
